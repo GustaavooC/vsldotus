@@ -92,8 +92,10 @@ async function discoverCandidates(link, referer, validator) {
 
   const u = new URL(link);
   const hint = sourceForPage(link);
-  let detected = [];
-  const html = await publicHtml(link, validator);
+  // Known media IDs were captured from the user's own network requests.
+  // Skip fetching/parsing the webpage for these URLs, saving a full network round trip.
+  let detected = hint ? vturbCandidates(hint.base, hint.quality) : [];
+  const html = hint ? '' : await publicHtml(link, validator);
   if (html) {
     const normalized = decodeInlineText(html);
     for (const m of normalized.matchAll(VTURB_MEDIA)) {
