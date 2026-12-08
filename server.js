@@ -6,6 +6,7 @@ const dns = require('node:dns/promises');
 const net = require('node:net');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
+const { directCandidates, discoverCandidates } = require('./media-resolver');
 
 const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = process.env.DATA_DIR || '/data';
@@ -86,20 +87,12 @@ function extract(raw) {
   if (!/^https:\/\//i.test(link)) throw new Error('Cole uma URL HTTPS ou um curl que contenha a URL do vídeo.');
   return { link, ref };
 }
-function candidates(link) {
-  const pathname = new URL(link).pathname;
-  if (/\/segment_\d+\.ts$/i.test(pathname)) {
-    const prefix = link.replace(/segment_\d+\.ts(?:\?.*)?$/i, '');
-    return ['main.m3u8', 'index.m3u8', 'playlist.m3u8', 'master.m3u8'].map(n => prefix + n);
-  }
-  if (/\.m3u8(?:\?|$)/i.test(link) || /\.mp4(?:\?|$)/i.test(link)) return [link];
-  return [];
-}
+function candidates(link) { return directCandidates(link); }
 function methodOf(link) {
   if (/\/segment_\d+\.ts(?:\?|$)/i.test(link)) return 'Segmento VTurb → playlist → FFmpeg';
   if (/\.m3u8(?:\?|$)/i.test(link)) return 'HLS → FFmpeg';
   if (/\.mp4(?:\?|$)/i.test(link)) return 'MP4 direto → FFmpeg';
-  return 'Página de vídeo → yt-dlp';
+  return 'Página de vídeo → detecção VTurb / yt-dlp';
 }
 function clean() {
   for (const [id, j] of JOBS) {
@@ -173,10 +166,25 @@ async function processJob(job) {
   job.status = 'processing'; job.startedAt = Date.now(); job.updatedAt = Date.now(); save();
   const output = job.file;
   const temp = output.replace(/\.mp4$/, '.part.mp4');
-  const refHeaders = headerBlock(job);
+  let refHeaders = headerBlock(job);
   let lastError = '';
-  const urls = candidates(job.url);
+  let urls = candidates(job.url);
   try {
+    if (!urls.length) {
+      job.detail = 'Inspecionando a página e procurando o player VTurb';
+      job.updatedAt=Date.now(); save();
+      const found = await discoverCandidates(job.url, job.referer, publicUrl);
+      urls = found.urls;
+      if (!job.referer && found.referer) {
+        job.referer = found.referer;
+        refHeaders = headerBlock(job);
+      }
+      if (urls.length) {
+        job.method = 'Página VSL → VTurb / FFmpeg';
+        job.detail = 'Vídeo identificado. Tentando playlist principal';
+        save();
+      }
+    }
     for (const link of urls) {
       if (job.status === 'cancelled') return;
       job.detail = 'Testando playlist ' + new URL(link).pathname.split('/').pop();
@@ -195,8 +203,8 @@ async function processJob(job) {
       lastError = result.tail;
     }
     if (job.status === 'cancelled') return;
-    if (!urls.length) {
-      job.detail = 'Extraindo vídeo da página com yt-dlp';
+    if (!candidates(job.url).length) {
+      job.detail = 'Tentando extrair o player por yt-dlp (fallback)';
       job.percent = null; job.workingFile=path.join(DATA_DIR,job.id+'.yt.mp4'); save();
       const format = path.join(DATA_DIR,job.id+'.yt.%(ext)s');
       const args = ['--no-playlist','--newline','--retries','2','--fragment-retries','2','--socket-timeout','25','--max-filesize','1500M','--merge-output-format','mp4','--remux-video','mp4','-f','bv*+ba/best','-o',format];
@@ -274,7 +282,14 @@ const server = http.createServer(async (req,res) => {
       if (src.ref) await publicUrl(src.ref);
       const ref = data.referer || src.ref || '';
       if(ref) await publicUrl(ref);
-      return send(res,200,{url:src.link,method:methodOf(src.link),candidates:candidates(src.link),referer:ref});
+      const located = await discoverCandidates(src.link,ref,publicUrl);
+      return send(res,200,{
+        url:src.link,
+        method:located.urls.length && !candidates(src.link).length ? 'Página VSL → VTurb / FFmpeg' : methodOf(src.link),
+        candidates:located.urls,
+        referer:located.referer,
+        identification:located.identified
+      });
     }
     if(req.method==='POST' && pathname==='/api/jobs') {
       const data = await readBody(req);
