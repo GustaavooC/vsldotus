@@ -7,6 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg python3 
 ENV PATH="/opt/venv/bin:$PATH" NODE_ENV=production PORT=3000 DATA_DIR=/data
 WORKDIR /app
 COPY server.js /app/server.js
+COPY media-resolver.js /app/media-resolver.js
 COPY public /app/public
 RUN mkdir -p /data && chown -R node:node /app /data
 USER node
