@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090d16">
+  <title>VSL Studio • Cloud Downloader</title>
+  <style>
+    :root{color-scheme:dark;--bg:#080d16;--panel:#101827;--panel2:#151f31;--line:#26334b;--txt:#eaf1fb;--muted:#93a5bb;--blue:#54a3ff;--teal:#55e0b3;--danger:#ff8492}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 82% -20%,#153356 0%,transparent 45%),var(--bg);color:var(--txt);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    button,input,textarea{font:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
+    .shell{max-width:1120px;margin:0 auto;padding:0 25px 60px}.top{height:86px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff14}
+    .brand{display:flex;align-items:center;gap:13px;font-weight:780;font-size:19px;letter-spacing:-.5px}.logo{width:40px;height:40px;border:1px solid #64beff70;border-radius:13px;background:linear-gradient(135deg,#1d4777,#246582);display:grid;place-items:center;color:#b7f9ff;font-size:21px}
+    .topnote{color:var(--muted);display:flex;gap:9px;align-items:center;font-size:13px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--teal);box-shadow:0 0 10px #55e0b3a0}
+    .hero{padding:58px 0 30px}.eyebrow{font-size:12px;font-weight:780;letter-spacing:2.5px;color:var(--teal)}h1{font-size:clamp(32px,5.3vw,55px);line-height:1.11;margin:14px 0;letter-spacing:-2.1px;max-width:720px}h1 span{color:var(--blue)}.lead{color:var(--muted);max-width:690px;font-size:16px;margin:0}
+    .statbar{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin:28px 0 22px}.stat{background:linear-gradient(150deg,#111d2e,#0c1422);border:1px solid var(--line);border-radius:14px;padding:17px 20px}.stat .value{font-weight:800;font-size:22px}.stat .name{color:var(--muted);font-size:12px;margin-top:3px}
+    .layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(280px,1fr);gap:20px}.panel{background:linear-gradient(155deg,var(--panel),#0b1320);border:1px solid var(--line);border-radius:19px;padding:25px}.panel-title{font-size:19px;font-weight:760;margin:0 0 3px}.sub{color:var(--muted);font-size:13px;margin:0 0 24px}
+    label{display:block;color:#bbc9da;font-size:13px;font-weight:650;margin:17px 0 8px}.input{display:block;width:100%;border:1px solid #33425a;background:#0b1320;color:var(--txt);border-radius:11px;padding:14px 15px;outline:none;transition:border .15s}.input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #54a3ff17}textarea.input{resize:vertical;min-height:142px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+    .hint{font-size:12px;color:var(--muted);margin-top:9px}.buttons{display:flex;gap:11px;align-items:center;margin-top:24px;flex-wrap:wrap}.primary,.secondary{border-radius:10px;padding:12px 19px;border:1px solid transparent;font-weight:750}.primary{background:linear-gradient(110deg,#3c89f6,#41b2d6);color:#07131d}.secondary{background:#182538;color:#bed4ee;border-color:#31415a}.buttonsmall{padding:7px 11px;border-radius:8px;font-size:12px}
+    .message{min-height:22px;margin-top:14px;color:var(--muted);font-size:13px}.message.error{color:var(--danger)}.message.success{color:var(--teal)}
+    .step{display:flex;align-items:flex-start;gap:14px;margin:23px 0}.stepnum{height:29px;width:29px;background:#21334a;color:#8cc8ff;border:1px solid #3a5679;border-radius:9px;flex-shrink:0;display:grid;place-items:center;font-size:12px;font-weight:800}.step strong{display:block;font-size:14px}.step p{color:var(--muted);font-size:13px;margin:3px 0}.rule{height:1px;background:var(--line);margin:23px 0}
+    .history{margin-top:25px}.historyhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:15px}.history h2{font-size:21px;letter-spacing:-.5px;margin:0}.historycount{color:var(--muted);font-size:13px}
+    .jobs{display:grid;gap:11px}.job{background:#101827;border:1px solid var(--line);border-radius:14px;padding:16px 19px}.jobhead{display:flex;justify-content:space-between;gap:10px}.jobhead strong{display:block;font-size:14px;max-width:800px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jobmeta{font-size:12px;color:var(--muted);margin-top:4px}.pill{font-size:11px;padding:5px 9px;white-space:nowrap;border-radius:99px;font-weight:800;background:#213047;color:#b9d5f6}.pill.done{background:#123c34;color:#7ce8be}.pill.error,.pill.cancelled{background:#48212b;color:#ffb2b8}.pill.processing{background:#153555;color:#8fc6ff}.bar{height:7px;background:#25354a;overflow:hidden;border-radius:9px;margin:16px 0 9px}.bar > span{height:100%;display:block;background:linear-gradient(90deg,#398afa,#55e0b3);border-radius:9px;transition:width .5s}.jobbottom{display:flex;gap:15px;align-items:center;justify-content:space-between;flex-wrap:wrap}.jobbottom small{color:var(--muted)}.actions{display:flex;gap:7px}.empty{border:1px dashed #39506b;border-radius:14px;color:var(--muted);padding:31px;text-align:center}
+    .legal{font-size:12px;color:#7d8ea4;margin-top:25px}.inspect{font-size:12px;color:#b8d7f9;margin-top:12px;word-break:break-all}.tag{background:#172a40;border-radius:7px;padding:3px 7px;color:#9ccbf6}
+    @media(max-width:760px){.layout{grid-template-columns:1fr}.statbar{grid-template-columns:repeat(3,1fr)}.shell{padding:0 15px 35px}.panel{padding:18px}.hero{padding:39px 0 23px}.topnote{font-size:11px}h1{letter-spacing:-1px}}
+  </style>
+</head>
+<body>
+ <div class="shell">
+   <header class="top"><div class="brand"><div class="logo">▶</div><span>VSL Studio <span style="color:#73baff">Cloud</span></span></div><div class="topnote"><span class="dot"></span> Software privado • Online</div></header>
+   <section class="hero"><div class="eyebrow">EXTRATOR HÍBRIDO DE VÍDEO</div><h1>De um link para um <span>MP4 completo.</span></h1><p class="lead">Cole a página da VSL, o link da playlist HLS ou um segmento .ts. O servidor encontra a mídia, converte e entrega o arquivo para baixar.</p></section>
+   <div class="statbar">
+    <div class="stat"><div class="value" id="countTotal">0</div><div class="name">Vídeos na lista</div></div>
+    <div class="stat"><div class="value" id="countDone">0</div><div class="name">Concluídos</div></div>
+    <div class="stat"><div class="value" id="countActive">0</div><div class="name">Na fila / processando</div></div>
+   </div>
+   <main class="layout">
+    <div class="panel">
+     <h2 class="panel-title">Novo download</h2><p class="sub">O próprio sistema escolhe a estratégia disponível.</p>
+     <form id="form">
+      <label for="input">Endereço da VSL ou comando curl</label>
+      <textarea class="input" id="input" required placeholder="https://site.com/vsl&#10;https://cdn.converteai.net/.../video/720p/segment_11.ts&#10;https://.../main.m3u8"></textarea>
+      <div class="hint">Aceita URL de página, playlist .m3u8, arquivo .mp4, segmento .ts da VTurb ou curl copiado do navegador.</div>
+      <label for="referer">Página de origem <span style="color:#7b94aa">(opcional)</span></label>
+      <input class="input" id="referer" type="url" placeholder="https://site-original.com/" autocomplete="off">
+      <div class="hint">Útil quando o CDN exige cabeçalhos Referer/Origin para liberar o vídeo.</div>
+      <div class="buttons"><button class="primary" id="submit" type="submit">▶ Iniciar download</button><button class="secondary" id="inspect" type="button">Analisar link</button></div>
+     </form>
+     <div class="message" id="message" aria-live="polite"></div><div class="inspect" id="inspected"></div>
+    </div>
+    <aside class="panel">
+     <h2 class="panel-title">Como funciona</h2><p class="sub">Do vídeo original ao arquivo pronto.</p>
+     <div class="step"><div class="stepnum">01</div><div><strong>Reconhece a fonte</strong><p>Identifica vídeos diretos, HLS e segmentos VTurb.</p></div></div>
+     <div class="step"><div class="stepnum">02</div><div><strong>Escolhe o mecanismo</strong><p>FFmpeg para playlists e segmentos. yt-dlp para páginas compatíveis.</p></div></div>
+     <div class="step"><div class="stepnum">03</div><div><strong>Processa na nuvem</strong><p>Uma conversão de cada vez, com progresso e fila.</p></div></div>
+     <div class="step"><div class="stepnum">04</div><div><strong>Baixe o MP4</strong><p>Link privado disponível por até 24 horas.</p></div></div>
+     <div class="rule"></div>
+     <div class="hint"><span class="tag">720p</span> Quando a fonte oferece 720p, a qualidade original é preservada. A aplicação não quebra DRM nem desbloqueia conteúdos privados.</div>
+    </aside>
+   </main>
+   <section class="history"><div class="historyhead"><h2>Seus downloads</h2><span class="historycount" id="updated">Atualização automática</span></div><div class="jobs" id="jobs"><div class="empty">Nenhum download iniciado.</div></div></section>
+   <p class="legal">Use apenas com conteúdo próprio ou cujo download esteja autorizado. A disponibilidade depende da origem do vídeo; arquivos concluídos expiram após 24 horas. O servidor limita o tamanho por download.</p>
+ </div>
+<script>
+const q=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pretty=n=>n>0?(n/1024/1024).toFixed(1)+' MB':'0 MB';
+const labels={queued:'Na fila',processing:'Processando',done:'Concluído',error:'Erro',cancelled:'Cancelado'};
+let pending=false;
+async function api(path,options) { const r=await fetch(path,options||{}); const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível completar a operação.');return d; }
+function msg(t,type) {q('#message').textContent=t||'';q('#message').className='message '+(type||'');}
+function show(jobs) {
+ q('#countTotal').textContent=jobs.length;
+ q('#countDone').textContent=jobs.filter(j=>j.status==='done').length;
+ q('#countActive').textContent=jobs.filter(j=>j.status==='queued'||j.status==='processing').length;
+ if(!jobs.length){q('#jobs').innerHTML='<div class="empty">Cole um link acima para iniciar seu primeiro download.</div>';return;}
+ q('#jobs').innerHTML=jobs.map(j=>{
+  const active=j.status==='queued'||j.status==='processing';
+  const bar=active?'<div class="bar"><span style="width:'+esc(j.percent==null?8:j.percent)+'%"></span></div>':'';
+  const percentage=j.percent!=null?' • '+j.percent+'%':'';
+  const detail=j.error||j.detail||'';
+  const actions=j.status==='done'?'<a class="primary buttonsmall" style="text-decoration:none" href="/api/jobs/'+encodeURIComponent(j.id)+'/file">↓ Baixar MP4</a>':(active?'<button class="secondary buttonsmall" data-cancel="'+esc(j.id)+'">Cancelar</button>':'');
+  return '<article class="job"><div class="jobhead"><div style="min-width:0;flex:1"><strong title="'+esc(j.url)+'">'+esc(j.url)+'</strong><div class="jobmeta">'+esc(j.method)+' • '+new Date(j.createdAt).toLocaleString('pt-BR')+'</div></div><span class="pill '+esc(j.status)+'">'+esc(labels[j.status]||j.status)+'</span></div>'+bar+'<div class="jobbottom"><small>'+esc(detail)+' • '+pretty(j.bytes)+percentage+'</small><div class="actions">'+actions+'</div></div></article>';
+ }).join('');
+ q('#jobs').querySelectorAll('[data-cancel]').forEach(b=>b.addEventListener('click',async()=>{
+   if(!confirm('Cancelar este download?'))return;
+   try{await api('/api/jobs/'+b.dataset.cancel,{method:'DELETE'}); await refresh();}catch(e){msg(e.message,'error');}
+ }));
+}
+async function refresh(){try{const d=await api('/api/jobs');show(d.jobs);q('#updated').textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR');}catch(e){q('#updated').textContent='Sem conexão com o servidor';}}
+q('#form').addEventListener('submit',async ev=>{
+ ev.preventDefault();if(pending)return;pending=true;q('#submit').disabled=true;
+ try{const d=await api('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({input:q('#input').value,referer:q('#referer').value})});msg('Download adicionado à fila. Acompanhe o progresso abaixo.','success');q('#inspected').textContent='';await refresh();}
+ catch(e){msg(e.message,'error');}finally{pending=false;q('#submit').disabled=false;}
+});
+q('#inspect').addEventListener('click',async()=>{
+ q('#inspect').disabled=true;
+ try{const d=await api('/api/inspect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({input:q('#input').value,referer:q('#referer').value})});
+  msg('Link reconhecido.','success');q('#inspected').textContent='Método: '+d.method+(d.candidates.length?' | Playlists: '+d.candidates.join(' , '):'');}
+ catch(e){msg(e.message,'error');}finally{q('#inspect').disabled=false;}
+});
+refresh();setInterval(refresh,2500);
+</script>
+</body>
+</html>
