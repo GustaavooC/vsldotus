@@ -141,19 +141,6 @@ function execProc(command, args, job, timeout = TIME_LIMIT) {
     });
   });
 }
-function probe(link, headers) {
-  return new Promise(resolve => {
-    const args = ['-v','error','-rw_timeout','15000000'];
-    if (headers) args.push('-headers', headers);
-    args.push('-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1', link);
-    const p = spawn('ffprobe', args);
-    let out = '';
-    const timer = setTimeout(() => {p.kill('SIGTERM'); resolve(0)}, 16000);
-    p.stdout.on('data', v => {out += v.toString();});
-    p.on('error', () => {clearTimeout(timer);resolve(0);});
-    p.on('close', () => {clearTimeout(timer); const n = parseFloat(out); resolve(Number.isFinite(n) ? n : 0);});
-  });
-}
 function headerBlock(job) {
   if (!job.referer) return '';
   try {
@@ -162,6 +149,104 @@ function headerBlock(job) {
     return 'Referer: ' + job.referer + '\r\nOrigin: ' + site + '\r\nUser-Agent: Mozilla/5.0\r\n';
   } catch(_) { return ''; }
 }
+
+async function testHlsPlaylist(link, referer) {
+  const controller = new AbortController();
+  const abort = setTimeout(() => controller.abort(), 9000);
+  try {
+    const headers = {
+      'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X) AppleWebKit/537.36 Chrome/158.0.0.0 Safari/537.36',
+      'accept': '*/*'
+    };
+    if (referer) {
+      headers.referer = referer;
+      headers.origin = new URL(referer).origin;
+    }
+    let target = link;
+    for (let n = 0; n < 3; n++) {
+      await publicUrl(target);
+      const response = await fetch(target, { headers, redirect: 'manual', signal: controller.signal });
+      if (response.status >= 300 && response.status < 400 && response.headers.get('location')) {
+        target = new URL(response.headers.get('location'), target).href;
+        await response.body?.cancel().catch(() => {});
+        continue;
+      }
+      if (!response.ok || !response.body) return false;
+      const reader = response.body.getReader();
+      let first = '';
+      try {
+        // A valid M3U8 starts with #EXTM3U; no need to download the entire playlist here.
+        const {value} = await reader.read();
+        first = value ? Buffer.from(value).toString('utf8').slice(0, 2048) : '';
+      } finally {
+        await reader.cancel().catch(() => {});
+      }
+      return first.trimStart().startsWith('#EXTM3U');
+    }
+    return false;
+  } catch (_) {
+    return false;
+  } finally {
+    clearTimeout(abort);
+  }
+}
+async function selectPlaylists(urls, referer) {
+  const streams = urls.filter(url => /\.m3u8(?:\?|$)/i.test(url));
+  if (!streams.length) return urls;
+  // In parallel: a slow or nonexistent CDN path no longer blocks the next path.
+  const found=[];
+  for (let i=0; i<streams.length; i+=8) {
+    const batch=streams.slice(i,i+8);
+    const states=await Promise.all(batch.map(url=>testHlsPlaylist(url,referer)));
+    states.forEach((ok,index)=>{if(ok) found.push(batch[index]);});
+    if (found.length) break;
+  }
+  return found;
+}
+async function downloadParallelHls(job, link, output) {
+  const target = path.join(DATA_DIR,job.id+'.fast.%(ext)s');
+  job.detail = 'Baixando HLS em paralelo (até 8 fragmentos)';
+  job.percent = null; job.bytes = 0;
+  job.workingFile = path.join(DATA_DIR,job.id+'.fast.mp4');
+  job.updatedAt = Date.now(); save();
+  const args = [
+    '--no-playlist','--newline','--no-cache-dir','--no-part',
+    '--concurrent-fragments','8',
+    '--retries','3','--fragment-retries','3',
+    '--socket-timeout','15','--max-filesize','1500M',
+    '--format','best[height<=720]/best',
+    '--remux-video','mp4','--merge-output-format','mp4',
+    '--output',target
+  ];
+  if (job.referer) {
+    args.push('--referer',job.referer);
+    args.push('--add-headers','Origin:'+new URL(job.referer).origin);
+  }
+  args.push('--user-agent','Mozilla/5.0 (Macintosh; Intel Mac OS X) AppleWebKit/537.36 Chrome/158.0.0.0 Safari/537.36');
+  args.push(link);
+  const response=await execProc('yt-dlp',args,job);
+  if (job.status === 'cancelled') return {ok:false,reason:'cancelled'};
+  const files=fs.readdirSync(DATA_DIR).filter(name=>name.startsWith(job.id+'.fast.') && name.endsWith('.mp4'));
+  if (response.ok && files.length) {
+    const file=path.join(DATA_DIR,files[0]);
+    if (fs.statSync(file).size > 4096 && fs.statSync(file).size <= MAX_BYTES) {
+      fs.renameSync(file,output);
+      job.bytes=fs.statSync(output).size;
+      job.percent=100;
+      job.status='done';
+      job.detail='MP4 pronto (download paralelo)';
+      job.updatedAt=Date.now();save();
+      return {ok:true};
+    }
+  }
+  for(const name of fs.readdirSync(DATA_DIR)) {
+    if(name.startsWith(job.id+'.fast.')) {
+      try{fs.rmSync(path.join(DATA_DIR,name),{force:true});}catch(_){}
+    }
+  }
+  return {ok:false,reason:response.tail || response.text || 'Playlist não processada'};
+}
+
 async function processJob(job) {
   job.status = 'processing'; job.startedAt = Date.now(); job.updatedAt = Date.now(); save();
   const output = job.file;
@@ -185,12 +270,25 @@ async function processJob(job) {
         save();
       }
     }
+    // Validate playlists first, avoiding sequential ffprobe + ffmpeg requests to dead URLs.
+    if (urls.some(url=>/\.m3u8(?:\?|$)/i.test(url))) {
+      job.detail = 'Localizando playlist HLS válida';
+      job.updatedAt=Date.now(); save();
+      const valid = await selectPlaylists(urls, job.referer);
+      if (valid.length) urls = valid;
+    }
     for (const link of urls) {
       if (job.status === 'cancelled') return;
-      job.detail = 'Testando playlist ' + new URL(link).pathname.split('/').pop();
-      job.percent = null; job.bytes = 0; job.workingFile = temp; save();
-      job.duration = await probe(link, refHeaders);
-      try { fs.rmSync(temp, {force:true}); } catch(_) {}
+      if (/\.m3u8(?:\?|$)/i.test(link)) {
+        const accelerated=await downloadParallelHls(job,link,output);
+        if (accelerated.ok) return;
+        if(job.status==='cancelled') return;
+        lastError=accelerated.reason;
+      }
+      // FFmpeg remains a compatibility fallback for nonstandard HLS and direct MP4.
+      job.detail = 'Tentando FFmpeg: '+new URL(link).pathname.split('/').pop();
+      job.percent = null; job.bytes = 0; job.duration = 0; job.workingFile = temp; save();
+      try { fs.rmSync(temp, {force:true}); } catch (_) {}
       const args = ['-hide_banner','-loglevel','error','-nostdin','-y','-rw_timeout','25000000'];
       if (refHeaders) args.push('-headers',refHeaders);
       args.push('-i',link,'-map','0:v:0?','-map','0:a:0?','-c','copy','-movflags','+faststart','-progress','pipe:1',temp);
@@ -200,7 +298,7 @@ async function processJob(job) {
         job.bytes = fs.statSync(output).size;
         job.percent = 100; job.status='done'; job.detail='MP4 pronto'; job.updatedAt=Date.now(); save(); return;
       }
-      lastError = result.tail;
+      lastError = result.tail || lastError;
     }
     if (job.status === 'cancelled') return;
     if (!candidates(job.url).length) {
